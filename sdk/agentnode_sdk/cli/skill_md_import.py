@@ -1,7 +1,8 @@
 """`agentnode skill import <SKILL.md>`: turn one local SKILL.md into an ANP skill package.
 
 Contract: VERTRAG-SKILL-IMPORT-P1 (v1) with the errata -v2, -v3 (depth limit), -v4 (values
-that do not fit their YAML type) and -v5 (output that survives any stream encoding); a later
+that do not fit their YAML type), -v5 (output that survives any stream encoding) and -v6
+(showing a key never fails); a later
 version wins over an earlier one. The import is
 passive: it reads one file and writes `agentnode.yaml` and `SKILL.md` into a new or
 empty directory. It never executes, installs, publishes, opens a network connection,
@@ -95,7 +96,13 @@ def _say(line: str, stream) -> None:
 
 def _mask(value: object) -> str:
     """A key or placeholder name made safe for a terminal: escaped and bounded."""
-    text = value if isinstance(value, str) else repr(value)
+    if isinstance(value, str):
+        text = value
+    else:
+        try:
+            text = repr(value)
+        except Exception:  # noqa: BLE001 - contract v6 E1: e.g. an int beyond Python's digit limit; show the type only
+            text = f"<{type(value).__name__}>"
     out = []
     for ch in text:
         if ch.isprintable():
