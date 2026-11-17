@@ -112,8 +112,12 @@ def do_import(tmp_path, capsys, data, *extra, out_name="out"):
 
 
 def assert_rejected(tmp_path, capsys, data, code, *extra):
+    # v1b erratum (#225, PL option B): create the source file first, then take the
+    # "before" listing; v1 took it before do_import created the source file.
+    p = src(tmp_path, data)
+    out = tmp_path / "out"
     before = tree(tmp_path)
-    rc, so, se, out = do_import(tmp_path, capsys, data, *extra)
+    rc, so, se = run(["skill", "import", str(p), "--out", str(out), *extra], capsys)
     assert rc == 1, (rc, so, se)
     lines = [ln for ln in se.splitlines() if ln.strip()]
     assert len(lines) == 1, se
