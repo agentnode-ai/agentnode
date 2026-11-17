@@ -36,6 +36,7 @@ _PUBLISHER_PLACEHOLDER = "your-publisher-slug"
 
 _MAPPED_KEYS = ("name", "description", "publisher")
 _MAX_LISTED_KEYS = 20
+_MAX_DEPTH = 64  # frontmatter nesting limit; deeper YAML is refused before it is composed
 _MAX_NAME_SHOWN = 64
 
 HINT = "Nur SKILL.md übernommen; im Text referenzierte Dateien (z. B. scripts/) sind nicht Teil des Pakets."
@@ -134,15 +135,25 @@ def _parse_frontmatter(text: str) -> tuple[dict, str]:
             raise _Refused("frontmatter.unclosed", "Frontmatter beginnt mit '---', wird aber nicht geschlossen")
         return {}, text
     block = match.group(1)
+    too_deep = _Refused("frontmatter.yaml_error", f"Frontmatter ist zu tief verschachtelt (mehr als {_MAX_DEPTH} Ebenen)")
     try:
+        depth = 0
         for event in yaml.parse(block, Loader=yaml.SafeLoader):
             if isinstance(event, yaml.AliasEvent) or getattr(event, "anchor", None):
                 raise _Refused("frontmatter.alias", "YAML-Anker und -Aliase sind nicht erlaubt")
+            if isinstance(event, yaml.CollectionStartEvent):
+                depth += 1
+                if depth > _MAX_DEPTH:
+                    raise too_deep
+            elif isinstance(event, yaml.CollectionEndEvent):
+                depth -= 1
         data = yaml.load(block, Loader=_UniqueKeyLoader)  # noqa: S506 - SafeLoader subclass
     except _DuplicateKey:
         raise _Refused("frontmatter.duplicate_key", "ein Schlüssel kommt im Frontmatter doppelt vor") from None
     except yaml.YAMLError as exc:
         raise _Refused("frontmatter.yaml_error", f"Frontmatter ist kein gültiges YAML (Zeile:Spalte {_position(exc, 1)})") from None
+    except RecursionError:
+        raise too_deep from None
     if data is None:
         data = {}
     if not isinstance(data, dict):
@@ -219,14 +230,14 @@ def _map(front: dict, body: str, publisher_opt: str | None) -> tuple[dict, bool]
         truncated = True
 
     package_id = _slugify(name)
-    if not _PACKAGE_ID.match(package_id):
+    if not _PACKAGE_ID.fullmatch(package_id):
         raise _Refused("package_id.invalid", "aus dem Namen entsteht keine gültige Paket-ID")
 
     in_file = "publisher" in front
     file_pub = front.get("publisher") if in_file else None
-    if in_file and not _PUBLISHER.match(file_pub):
+    if in_file and not _PUBLISHER.fullmatch(file_pub):
         raise _Refused("publisher.invalid", "Publisher in der Datei hat kein gültiges Format")
-    if publisher_opt is not None and not _PUBLISHER.match(publisher_opt):
+    if publisher_opt is not None and not _PUBLISHER.fullmatch(publisher_opt):
         raise _Refused("publisher.invalid", "--publisher hat kein gültiges Format")
     if in_file and publisher_opt is not None and file_pub != publisher_opt:
         raise _Refused("publisher.conflict", "Publisher in der Datei und --publisher widersprechen sich")
