@@ -1,6 +1,7 @@
 """`agentnode skill import <SKILL.md>`: turn one local SKILL.md into an ANP skill package.
 
-Contract: VERTRAG-SKILL-IMPORT-P1 (v1) with VERTRAG-SKILL-IMPORT-P1-v2. The import is
+Contract: VERTRAG-SKILL-IMPORT-P1 (v1) with the errata -v2, -v3 (depth limit) and -v4 (values
+that do not fit their YAML type); a later version wins over an earlier one. The import is
 passive: it reads one file and writes `agentnode.yaml` and `SKILL.md` into a new or
 empty directory. It never executes, installs, publishes, opens a network connection,
 starts a subprocess, or touches `~/.agentnode`; validation, publishing, installation,
@@ -152,8 +153,12 @@ def _parse_frontmatter(text: str) -> tuple[dict, str]:
         raise _Refused("frontmatter.duplicate_key", "ein Schlüssel kommt im Frontmatter doppelt vor") from None
     except yaml.YAMLError as exc:
         raise _Refused("frontmatter.yaml_error", f"Frontmatter ist kein gültiges YAML (Zeile:Spalte {_position(exc, 1)})") from None
+    except _Refused:
+        raise
     except RecursionError:
         raise too_deep from None
+    except Exception:  # noqa: BLE001 - contract v4 E1: a value that cannot be built; the exception text holds the value
+        raise _Refused("frontmatter.yaml_error", "Frontmatter enthält einen Wert, der nicht zu seinem YAML-Typ passt") from None
     if data is None:
         data = {}
     if not isinstance(data, dict):
