@@ -1,8 +1,8 @@
 """`agentnode skill import <SKILL.md>`: turn one local SKILL.md into an ANP skill package.
 
 Contract: VERTRAG-SKILL-IMPORT-P1 (v1) with the errata -v2, -v3 (depth limit), -v4 (values
-that do not fit their YAML type), -v5 (output that survives any stream encoding) and -v6
-(showing a key never fails); a later
+that do not fit their YAML type), -v5 (output that survives any stream encoding), -v6
+(showing a key never fails), -v7 (escape form) and -v8 (a target that cannot be listed); a later
 version wins over an earlier one. The import is
 passive: it reads one file and writes `agentnode.yaml` and `SKILL.md` into a new or
 empty directory. It never executes, installs, publishes, opens a network connection,
@@ -310,8 +310,12 @@ def _prepare_out(out: str) -> tuple[Path, bool]:
     path = Path(out)
     if os.path.lexists(path):
         if os.path.isdir(path):
-            with os.scandir(path) as it:
-                empty = next(it, None) is None
+            try:
+                with os.scandir(path) as it:
+                    empty = next(it, None) is None
+            except OSError:
+                # contract v8 E1: a directory that cannot be listed cannot be shown to be empty
+                empty = False
             if empty:
                 return path, False
         raise _Refused("out.not_empty", "Zielordner existiert und ist nicht leer (oder ist kein Ordner)")
