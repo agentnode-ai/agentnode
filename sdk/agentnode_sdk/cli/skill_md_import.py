@@ -1,7 +1,8 @@
 """`agentnode skill import <SKILL.md>`: turn one local SKILL.md into an ANP skill package.
 
-Contract: VERTRAG-SKILL-IMPORT-P1 (v1) with the errata -v2, -v3 (depth limit) and -v4 (values
-that do not fit their YAML type); a later version wins over an earlier one. The import is
+Contract: VERTRAG-SKILL-IMPORT-P1 (v1) with the errata -v2, -v3 (depth limit), -v4 (values
+that do not fit their YAML type) and -v5 (output that survives any stream encoding); a later
+version wins over an earlier one. The import is
 passive: it reads one file and writes `agentnode.yaml` and `SKILL.md` into a new or
 empty directory. It never executes, installs, publishes, opens a network connection,
 starts a subprocess, or touches `~/.agentnode`; validation, publishing, installation,
@@ -78,6 +79,18 @@ def _construct_unique_mapping(loader, node, deep=False):
 _UniqueKeyLoader.add_constructor(
     yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping
 )
+
+
+def _say(line: str, stream) -> None:
+    """Write one line in the stream's own encoding (contract v5 E1).
+
+    A character the stream cannot encode is written as a backslash escape, so an output
+    encoding never turns a written package into rc 1 or a refusal into a traceback."""
+    try:
+        stream.write(line + "\n")
+    except UnicodeEncodeError:
+        encoding = getattr(stream, "encoding", None) or "ascii"
+        stream.write((line + "\n").encode(encoding, "backslashreplace").decode(encoding))
 
 
 def _mask(value: object) -> str:
@@ -340,20 +353,21 @@ def run_import(file: str, out: str, publisher: str | None) -> int:
         out_path, created_dir = _prepare_out(out)
         _write(out_path, created_dir, [("agentnode.yaml", manifest_bytes), ("SKILL.md", body.encode("utf-8"))])
     except _Refused as refused:
-        print(f"skill import: {refused.code}: {refused.text}", file=sys.stderr)
+        _say(f"skill import: {refused.code}: {refused.text}", sys.stderr)
         return 1
 
-    print(f"Skill-Paket '{manifest['package_id']}' erzeugt in {out_path}")
+    stdout = sys.stdout
+    _say(f"Skill-Paket '{manifest['package_id']}' erzeugt in {out_path}", stdout)
     if truncated:
-        print("Hinweis: summary auf 200 Zeichen gekürzt; description enthält den vollen Text.")
+        _say("Hinweis: summary auf 200 Zeichen gekürzt; description enthält den vollen Text.", stdout)
     unmapped = [k for k in front if k not in _MAPPED_KEYS]
     if unmapped:
         shown = ", ".join(_mask(k) for k in unmapped[:_MAX_LISTED_KEYS])
         more = len(unmapped) - _MAX_LISTED_KEYS
         suffix = f" … und {more} weitere" if more > 0 else ""
-        print(f"Nicht übernommene Frontmatter-Schlüssel: {shown}{suffix}")
+        _say(f"Nicht übernommene Frontmatter-Schlüssel: {shown}{suffix}", stdout)
     if "allowed-tools" in front:
-        print("allowed-tools: nicht übernommen, keine Wirkung auf Berechtigungen.")
-    print(HINT)
-    print(f"Nächster Schritt: agentnode validate {out_path}")
+        _say("allowed-tools: nicht übernommen, keine Wirkung auf Berechtigungen.", stdout)
+    _say(HINT, stdout)
+    _say(f"Nächster Schritt: agentnode validate {out_path}", stdout)
     return 0
