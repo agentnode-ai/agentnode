@@ -9,8 +9,9 @@
   directory: `agentnode.yaml` and `SKILL.md` (the Markdown body, without the frontmatter). The
   next step it prints is `agentnode validate <dir>`.
   - `--publisher` is required when the file has no `publisher` key; if both are given they must
-    match. Without frontmatter, the name comes from the first heading and the description from
-    the first paragraph.
+    match. Without a `name` key, the name comes from the first level-1 heading (`# …`). Without a
+    `description` key, the description is the first non-empty line of the body that does not
+    start with `#` or `---`: only that one line, not the rest of its paragraph.
   - It only writes those two files. It installs nothing, publishes nothing, opens no network
     connection, starts no subprocess and does not touch `~/.agentnode` — no lockfile, config,
     consent or policy entry. An imported package gets no consent and no exception; validate,
