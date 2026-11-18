@@ -9,9 +9,12 @@
   directory: `agentnode.yaml` and `SKILL.md` (the Markdown body, without the frontmatter). The
   next step it prints is `agentnode validate <dir>`.
   - `--publisher` is required when the file has no `publisher` key; if both are given they must
-    match. Without a `name` key, the name comes from the first level-1 heading (`# …`). Without a
-    `description` key, the description is the first non-empty line of the body that does not
-    start with `#` or `---`: only that one line, not the rest of its paragraph.
+    match. Without a non-empty `name` key, the name comes from the first line that starts with
+    `#` followed by whitespace, normally the first level-1 heading (`# …`); a bare `#` line takes
+    the next non-empty line. Without a non-empty `description` key, the description is the first
+    non-empty body line (leading spaces ignored) that does not start with `#` or `---`: only that
+    one line, not the rest of its paragraph, with whitespace collapsed. Fenced code blocks are not
+    treated specially by either rule.
   - It only writes those two files. It installs nothing, publishes nothing, opens no network
     connection, starts no subprocess and does not touch `~/.agentnode` — no lockfile, config,
     consent or policy entry. An imported package gets no consent and no exception; validate,
