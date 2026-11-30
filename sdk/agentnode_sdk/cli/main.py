@@ -205,6 +205,10 @@ def main(argv: list[str] | None = None) -> int:
     skill_show_parser.add_argument("slug", help="Skill slug")
     skill_show_parser.add_argument("--render", nargs="*", metavar="KEY=VALUE", help="Render prompt with variables")
     skill_show_parser.add_argument("--raw", action="store_true", help="Output raw prompt text only")
+    skill_import_parser = skill_sub.add_parser("import", help="Import a local SKILL.md into a new skill package")
+    skill_import_parser.add_argument("file", help="Path to the SKILL.md file")
+    skill_import_parser.add_argument("--out", required=True, help="New or empty directory for the package")
+    skill_import_parser.add_argument("--publisher", help="Publisher slug (if the file has no 'publisher' key)")
 
     # guard
     guard_parser = sub.add_parser("guard", help="Guard policy and status")
@@ -675,6 +679,10 @@ def main(argv: list[str] | None = None) -> int:
                 return commands.cmd_capabilities_show(args.name)
             return commands.cmd_capabilities()
         if args.command == "skill":
+            if args.skill_action == "import":
+                from agentnode_sdk.cli.skill_md_import import run_import
+
+                return run_import(args.file, args.out, args.publisher)
             if args.skill_action == "show":
                 render_vars = None
                 if args.render:

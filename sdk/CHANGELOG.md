@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`agentnode skill import <SKILL.md> --out <dir> [--publisher <slug>]`** turns one local
+  `SKILL.md` (Markdown, optionally with YAML frontmatter) into a skill package in a new or empty
+  directory: `agentnode.yaml` and `SKILL.md` (the Markdown body, without the frontmatter). The
+  next step it prints is `agentnode validate <dir>`.
+  - `--publisher` is required when the file has no `publisher` key; if both are given they must
+    match. Without a non-empty `name` key, the name comes from the first line that starts with
+    `#` followed by whitespace, normally the first level-1 heading (`# …`); a bare `#` line takes
+    the next non-empty line. Without a non-empty `description` key, the description is the first
+    non-empty body line (leading spaces ignored) that does not start with `#` or `---`: only that
+    one line, not the rest of its paragraph, with whitespace collapsed. Fenced code blocks are not
+    treated specially by either rule.
+  - It only writes those two files. It installs nothing, publishes nothing, opens no network
+    connection, starts no subprocess and does not touch `~/.agentnode` — no lockfile, config,
+    consent or policy entry. An imported package gets no consent and no exception; validate,
+    publish and install go through their existing paths.
+  - Only `SKILL.md` is taken over. Files the text refers to (for example `scripts/`) are not
+    part of the package, and the command says so.
+  - Every check runs before anything is created. A refusal is one line on stderr,
+    `skill import: <code>: <text>`, with exit code 1 and nothing written, and no traceback. It
+    shows no frontmatter value — at most a key or placeholder name, or a line:column position.
+    Among the refusals: a file that is not UTF-8, too large or contains NUL; YAML aliases,
+    duplicate keys, nesting deeper than 64 levels or values that do not fit their YAML type; a
+    body with `{{placeholders}}`; a target directory that is not empty or cannot be read.
+  - Frontmatter keys it does not map are listed, not silently dropped; `allowed-tools` is
+    reported as not taken over and has no effect on permissions.
+  - Output survives a console that cannot show every character: such characters are printed
+    as backslash escapes, and the exit code never depends on the console encoding.
+  - Messages are currently in German; the `<code>` in a refusal is language-neutral.
+
 ## 0.24.1 — the sandbox does what it said
 
 Three defects in the local sandbox runtime, found by the backend conformance suite (EM-3B)
