@@ -164,6 +164,11 @@ class MCPServerProcess:
                 # the fingerprint was built from.
                 launch = list(launch_plan.command)
                 popen_env = _mcp_env(env_keys)
+                if sys.platform == "win32":
+                    # #512: a host without a console (GUI, pythonw) must not get a visible console window
+                    # for the server. The runner needs none: JSON-RPC over pipes, stop() closes stdin,
+                    # then kill() -- no console signal (measured T-1466).
+                    kwargs["creationflags"] |= subprocess.CREATE_NO_WINDOW
 
             self._process = subprocess.Popen(
                 launch,
@@ -240,6 +245,10 @@ class MCPServerProcess:
             insp = _sp.run(
                 [runtime, "volume", "inspect", pspec.volume],
                 capture_output=True, timeout=10,
+                # #522: no console window for the volume check. docker/podman are console programs;
+                # from a parent without a console each check would open a visible one. Only the return
+                # code is read. 0 where the constant does not exist (POSIX).
+                creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0),
             )
         except Exception as exc:
             raise PreinstallError(f"could not verify sandbox volume: {exc}")

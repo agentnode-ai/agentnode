@@ -137,6 +137,10 @@ def run_agent_sandboxed(slug, entry, agent_config, *, goal=None, run_id=None, **
         insp = subprocess.run(
             [runtime, "volume", "inspect", expected_vol],
             capture_output=True, timeout=10,
+            # #524: no console window for the volume check. docker/podman are console programs; from a
+            # parent without a console each check would open a visible one. Only the return code is read.
+            # 0 where the constant does not exist (POSIX).
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except Exception as exc:
         return _fail(f"Could not verify sandbox volume: {exc}",
