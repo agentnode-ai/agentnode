@@ -144,7 +144,11 @@ _live_lock = threading.Lock()
 
 
 def _run(argv, timeout: float = 30.0):
-    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=True)
+    # #530: no console window for the egress runtime calls (network create/connect/rm, proxy start,
+    # inspect, logs, rm -f). docker/podman are console programs; from a parent without a console each
+    # call would open a visible one. Output is captured. 0 where the constant does not exist (POSIX).
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=True,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def _safe(fn) -> None:

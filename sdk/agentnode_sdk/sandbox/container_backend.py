@@ -218,7 +218,11 @@ _REAP_TIMEOUT = 30          # how long the container gets to disappear afterward
 def _run_runtime(argv: list, timeout: float = _PROBE_TIMEOUT):
     """Run a runtime command, or return None if it could not be run at all."""
     try:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        # #525: every runtime question (info, inspect, rm -f) goes through here; from a parent without a
+        # console (GUI host, service, piped MCP server) a console program would get a visible console
+        # window per call (T-1655). All output is captured. 0 on POSIX.
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception:                                              # noqa: BLE001 - deliberate
         return None
 
@@ -362,6 +366,10 @@ class ContainerBackend(SandboxBackend):
             r = subprocess.run(
                 [path, "image", "inspect", self._image],
                 capture_output=True, timeout=_PROBE_TIMEOUT,
+                # #526: no console window for the image probe. docker/podman are console programs; from a
+                # parent without a console each probe would open a visible one. Only the return code is read.
+                # 0 where the constant does not exist (POSIX).
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             return r.returncode == 0
         except Exception:
@@ -521,6 +529,10 @@ class ContainerBackend(SandboxBackend):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            # #527: from a parent without a console (GUI host, service, piped MCP server) the container
+            # run would get a visible console window per sandboxed tool call (T-1657). All three streams
+            # are pipes. 0 on POSIX.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         try:
             try:
@@ -795,6 +807,10 @@ class ContainerBackend(SandboxBackend):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            # #528: no console window for the agent session. docker/podman are console programs; from a
+            # parent without a console the session would keep a visible one open for the whole run. All
+            # three streams are pipes, so no visible output changes. 0 where the constant does not exist.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         return _ContainerAgentSession(proc, runtime=avail.backend, name=spec.name)
 

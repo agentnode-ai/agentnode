@@ -449,6 +449,10 @@ def _run_subprocess(
             cwd=tmpdir,
             env=env,
             text=True,
+            # #520: no console window for the tool child. A parent that is a console program without a
+            # console (a service, a piped MCP server) would otherwise give it a visible one per call;
+            # the tool talks through pipes only. 0 where the constant does not exist (POSIX).
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
 
         try:
@@ -605,6 +609,10 @@ def _run_container(
         insp = subprocess.run(
             [runtime, "volume", "inspect", expected_vol],
             capture_output=True, timeout=10,
+            # #521: no console window for the volume check. docker/podman are console programs; from a
+            # parent without a console each check would open a visible one. Only the return code is read.
+            # 0 where the constant does not exist (POSIX).
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except Exception as exc:
         return None, f"Could not verify sandbox volume: {exc}", False
